@@ -127,4 +127,4 @@ jobs:
           image="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
           latest_tag="${{ steps.latest.outputs.tag }}"
           echo "Re-tagging ${image}:${latest_tag} from ${image}:latest"
-          docker buildx imagetools create --provenance=false "${image}:${latest_tag}" "${image}:latest"
+          docker buildx imagetools create -t "${image}:${latest_tag}" "${image}:latest"
