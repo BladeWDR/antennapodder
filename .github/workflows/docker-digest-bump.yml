@@ -109,45 +109,42 @@ jobs:
         run: |
           set -euo pipefail
           echo "Waiting for the 'Run Tests' check on PR #$PR_NUMBER ..."
-          # This workflow runs on schedule/workflow_dispatch, so
-          # github.event.pull_request does not exist. Resolve the PR's head
-          # commit from the PR itself.
-          head_sha="$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')"
-          echo "PR head SHA: $head_sha"
-          # Poll commit checks on the PR's head SHA until they settle.
-          # A failing CI (or any non-success conclusion) blocks the merge.
+          # test.yml triggers on pull_request, so a "Run Tests" check runs on the
+          # PR's branch. `gh pr checks` resolves the PR's current head automatically,
+          # so we query it by number. Its JSON reports each check's `state`
+          # (SUCCESS/FAILURE/IN_PROGRESS/...) and a `bucket` (pass/fail/pending/
+          # skipping/cancel); there is no `conclusion` field.
           #
-          # NB: test.yml triggers on pull_request, so its check is tied to the
-          # head SHA we query here. We require at least one check to be present
-          # before we consider the PR ready, so an empty "no checks yet" window
-          # cannot be mistaken for "all checks passed".
+          # We require at least one check to be present before we consider the PR
+          # ready, so an empty "no checks yet" window cannot be mistaken for
+          # "all checks passed".
           for i in $(seq 1 60); do
-            status_json="$(gh pr checks "$PR_NUMBER" --ref "$head_sha" --json name,state,conclusion 2>/dev/null || true)"
+            status_json="$(gh pr checks "$PR_NUMBER" --json name,state,bucket 2>/dev/null || true)"
             count="$(echo "$status_json" | jq 'length' 2>/dev/null || echo 0)"
-            # No checks registered on this SHA yet -> keep polling.
+            # No checks registered on this PR yet -> keep polling.
             if [ "${count:-0}" -eq 0 ]; then
-              echo "No checks on $head_sha yet (attempt $i/60)..."
+              echo "No checks on PR #$PR_NUMBER yet (attempt $i/60)..."
               sleep 30; continue
             fi
-            # Fail fast if any check concluded "failure"/"cancelled"/etc.
-            if echo "$status_json" | jq -e 'any(.[]; .conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out" or .conclusion == "error")' >/dev/null; then
+            # Fail fast if any check concluded non-passing (failure/cancelled/etc).
+            if echo "$status_json" | jq -e 'any(.[]; .bucket == "fail" or .bucket == "cancel" or .state == "ERROR" or .state == "TIMED_OUT")' >/dev/null; then
               echo "A check did not pass; will not auto-merge:"
-              echo "$status_json" | jq -r '.[] | "  \(.name): \(.conclusion)"'
+              echo "$status_json" | jq -r '.[] | "  \(.name): \(.state // .bucket)"'
               exit 1
             fi
-            # Done when every check has a positive, terminal conclusion.
-            if echo "$status_json" | jq -e 'all(.[]; .conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral")' >/dev/null; then
+            # Done when every check has a passing, terminal state.
+            if echo "$status_json" | jq -e 'all(.[]; .state == "SUCCESS" or .state == "SKIPPED" or .state == "NEUTRAL")' >/dev/null; then
               echo "All checks passed:"
-              echo "$status_json" | jq -r '.[] | "  \(.name): \(.conclusion)"'
+              echo "$status_json" | jq -r '.[] | "  \(.name): \(.state)"'
               break
             fi
             echo "Checks still running (attempt $i/60)..."
             sleep 30
           done
           # If we exhausted the loop without a passing terminal state, do not merge.
-          if echo "$status_json" | jq -e 'any(.[]; .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")' >/dev/null 2>&1; then
+          if echo "$status_json" | jq -e 'any(.[]; .state != "SUCCESS" and .state != "SKIPPED" and .state != "NEUTRAL")' >/dev/null 2>&1; then
             echo "CI did not reach a passing state within the timeout; will not auto-merge."
-            echo "$status_json" | jq -r '.[] | "  \(.name): \(.conclusion // .state)"' 2>/dev/null || true
+            echo "$status_json" | jq -r '.[] | "  \(.name): \(.state // .bucket)"' 2>/dev/null || true
             exit 1
           fi
 
