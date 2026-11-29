@@ -6,9 +6,7 @@ AntennaPodder is a lightweight, standalone companion web player and synchronizat
 
 It is not associated in any way with the AntennaPod or gPodder projects.
 
-**Full Disclosure: This app was 100% coded with Gemini. Use at your own risk.**
-
-I am vehemently opposed to exposing this directly directly to the internet. Put it behind a firewall and access the sync endpoint over a VPN.
+**Full Disclosure: This app was 100% coded with AI. Use at your own risk.**
 
 ## Screenshots
 
