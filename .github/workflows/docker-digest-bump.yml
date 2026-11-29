@@ -47,7 +47,14 @@ jobs:
           # Replace the digest on the pinned FROM line. Anchored to the
           # node:22-alpine base so unrelated lines are never touched. Uses '|'
           # as the sed delimiter so the 'sha256:' in the pattern is not a problem.
-          sed -i "s|^FROM node:22-alpine@sha256:[0-9a-f]\{64\}$|FROM node:22-alpine@sha256:${digest}|" Dockerfile
+          #
+          # The resolved digest is a step output, not a shell variable: each
+          # step's `run:` block is a fresh shell, so we pass it in via an env
+          # var set from ${{ steps.digest.outputs.digest }} and reference that
+          # env var (which is in scope here) instead of the previous step's
+          # local `digest` shell var (which would be unbound under `set -u`).
+          NEW_DIGEST="${{ steps.digest.outputs.digest }}"
+          sed -i "s|^FROM node:22-alpine@sha256:[0-9a-f]\{64\}$|FROM node:22-alpine@sha256:${NEW_DIGEST}|" Dockerfile
 
       - name: Detect whether the digest changed
         id: changed
