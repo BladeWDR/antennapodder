@@ -113,11 +113,18 @@ jobs:
         if: ${{ steps.latest.outputs.tag != '' }}
         run: |
           set -euo pipefail
-          # docker manifest (OCI ref-spec) rejects a mixed-case repository name;
-          # lowercase GITHUB_REPOSITORY, mirroring what build-push-action does for
-          # the ":latest" push above so the two references match.
+          # :latest is a multi-platform manifest list (build-push-action publishes
+          # linux/amd64,linux/arm64), so it is a manifest index. The ref-spec
+          # forbids nesting an index inside one, which is why
+          # `docker manifest create --amend <tag> :latest` fails with
+          # "<latest> is a manifest list". imagetools create instead copies the
+          # source index (all its members, including the attestation blobs) to the
+          # new tag and pushes it in one step. docker login above provides the
+          # ghcr.io credentials both to read :latest and to push the version tag.
+          #
+          # Lowercase GITHUB_REPOSITORY, mirroring build-push-action, so the
+          # re-tagged reference matches the :latest it copies from.
           image="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
           latest_tag="${{ steps.latest.outputs.tag }}"
           echo "Re-tagging ${image}:${latest_tag} from ${image}:latest"
-          docker manifest create --amend "${image}:${latest_tag}" "${image}:latest"
-          docker manifest push "${image}:${latest_tag}"
+          docker buildx imagetools create --provenance=false "${image}:${latest_tag}" "${image}:latest"
