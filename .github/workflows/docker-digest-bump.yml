@@ -98,7 +98,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PULL_REQUEST_TOKEN }}
           PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
-        run: gh pr edit "$PR_NUMBER" --add-label chore,dependencies
+        run: gh pr edit "$PR_NUMBER" --add-label dependencies
 
       # --- Auto-merge once the test.yml check on this PR is green -------------
       - name: Wait for CI (test.yml) on the PR branch
