@@ -72,14 +72,14 @@ jobs:
           cache-to: type=gha,mode=max
 
   #
-  # Re-anchor the highest version tag (e.g. v0.1.9) to the new digest. The tag
+  # Re-anchor the highest version tag (e.g. 0.1.9) to the new digest. The tag
   # itself is created by docker-publish.yml, but its digest drifts when the base
   # image changes, so moving it here is the same "rolling latest" concern — it
   # points the existing highest tag at the new digest, it does not mint a new
   # version.
   #
   # Scope note: this re-tags only the single highest version. It does not also
-  # move vX.Y (the "latest vMAJOR.MINOR" convenience tag) — that would need a
+  # move 0.1 (the "latest vMAJOR.MINOR" convenience tag) — that would need a
   # second lookup and is not part of the request.
   latest-release:
     needs: build-and-push
@@ -93,8 +93,11 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --tags --force origin
-          # Repository tags are all v[0-9].x, so version sort picks the highest.
-          LATEST_TAG=$(git tag --list 'v*' | sort -V | tail -1)
+          # The git tags are all v[0-9].x, but the published image tags carry no
+          # "v" prefix (1.0.0, 0.1.9, ...). Strip the leading "v" here so the
+          # re-tagged image reference matches the existing image convention instead
+          # of minting a stray prefixed tag like v1.0.0.
+          LATEST_TAG=$(git tag --list 'v*' | sort -V | tail -1 | sed 's/^v//')
           echo "Highest version tag: ${LATEST_TAG:-<none>}"
           echo "tag=${LATEST_TAG}" >> "$GITHUB_OUTPUT"
 
