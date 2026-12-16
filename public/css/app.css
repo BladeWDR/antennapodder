@@ -926,6 +926,37 @@ body {
   gap: 0.5rem;
 }
 
+/* Episode overflow menu */
+.episode-overflow-menu {
+  position: fixed;
+  z-index: 400;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.35rem;
+  background-color: var(--ctp-surface0);
+  border: 1px solid var(--theme-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.episode-overflow-menu button {
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--theme-text);
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.episode-overflow-menu button:hover {
+  background-color: var(--ctp-surface1);
+  color: var(--theme-accent);
+}
+
 /* Bottom Player Bar */
 .player-bar {
   position: fixed;

@@ -946,6 +946,7 @@
   }
 
   function renderEpisodesList() {
+    closeEpisodeOverflowMenu();
     el.episodesList.innerHTML = '';
 
     const filtered = getFilteredEpisodes();
@@ -1014,6 +1015,9 @@
               : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
             }
           </button>
+          <button class="btn-icon btn-episode-overflow" title="More actions" aria-label="More actions" aria-haspopup="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="12" cy="19" r="1.6"></circle></svg>
+          </button>
         </div>
       `;
 
@@ -1081,8 +1085,99 @@
         await togglePlayedStatus(ep.id);
       });
 
+      // Overflow menu click
+      const overflowBtn = item.querySelector('.btn-episode-overflow');
+      overflowBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleEpisodeOverflowMenu(overflowBtn, ep);
+      });
+
       el.episodesList.appendChild(item);
     });
+  }
+
+  // Episode overflow menu (mark above/below as played)
+  let episodeOverflowMenu = null;
+
+  function closeEpisodeOverflowMenu() {
+    if (episodeOverflowMenu) {
+      episodeOverflowMenu.remove();
+      episodeOverflowMenu = null;
+    }
+  }
+
+  function toggleEpisodeOverflowMenu(anchorBtn, ep) {
+    if (episodeOverflowMenu) {
+      closeEpisodeOverflowMenu();
+      return;
+    }
+    const menu = document.createElement('div');
+    menu.className = 'episode-overflow-menu';
+    ['above', 'below'].forEach(direction => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = direction === 'above' ? 'Mark all above as played' : 'Mark all below as played';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeEpisodeOverflowMenu();
+        markEpisodesRelativePlayed(ep, direction);
+      });
+      menu.appendChild(btn);
+    });
+    document.body.appendChild(menu);
+    const rect = anchorBtn.getBoundingClientRect();
+    menu.style.top = `${rect.bottom + 6}px`;
+    menu.style.left = `${Math.max(8, rect.right - menu.offsetWidth)}px`;
+    episodeOverflowMenu = menu;
+  }
+
+  document.addEventListener('click', (e) => {
+    if (episodeOverflowMenu && !episodeOverflowMenu.contains(e.target)) {
+      closeEpisodeOverflowMenu();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeEpisodeOverflowMenu();
+    }
+  });
+
+  // Mark all episodes above or below the given episode in the visible list as played
+  async function markEpisodesRelativePlayed(ep, direction) {
+    const list = getFilteredEpisodes();
+    const idx = list.findIndex(e => e.id === ep.id);
+    if (idx === -1) return;
+    const targets = direction === 'above' ? list.slice(0, idx) : list.slice(idx + 1);
+    const ids = targets.filter(e => !e.is_played).map(e => e.id);
+    if (ids.length === 0) {
+      showToast(direction === 'above' ? 'No unplayed episodes above' : 'No unplayed episodes below');
+      return;
+    }
+    try {
+      const res = await fetch('/api/episodes/mark-played-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ episodeIds: ids })
+      });
+      const data = await res.json();
+      if (data.success) {
+        const idSet = new Set(ids);
+        state.currentEpisodes.forEach(e => {
+          if (idSet.has(e.id)) {
+            e.is_played = 1;
+            e.position = e.duration || e.total_duration || 0;
+          }
+        });
+        renderEpisodesList();
+        loadInProgressEpisodes();
+        showToast(`Marked ${data.count} episode${data.count === 1 ? '' : 's'} as played (synced)`);
+      } else {
+        showToast('Failed to mark episodes as played', true);
+      }
+    } catch (err) {
+      showToast('Error: ' + err.message, true);
+    }
   }
 
   // Toggle favorite episode API
