@@ -173,6 +173,9 @@ export function getDatabase(dataDir = null) {
     db.exec('ALTER TABLE episode_actions ADD COLUMN is_favorite INTEGER DEFAULT 0');
   } catch {}
   try {
+    db.exec('ALTER TABLE subscriptions ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0');
+  } catch {}
+  try {
     db.exec('ALTER TABLE episodes ADD COLUMN episode_number TEXT');
   } catch {}
   try {
@@ -383,6 +386,7 @@ export function getUserSubscriptions(db, userId) {
   return db.prepare(`
     SELECT s.podcast_url, p.id, COALESCE(p.title, s.podcast_url) as title, p.description, p.image_url, p.author, p.link, COALESCE(p.last_fetched_at, 0) as last_fetched_at,
            COALESCE(s.is_favorite, 0) as is_favorite,
+           COALESCE(s.is_archived, 0) as is_archived,
            COALESCE(stats.latest_pub_date, 0) as latest_pub_date,
            COALESCE(stats.total_episodes, 0) as total_episodes,
            MAX(0, COALESCE(stats.total_episodes, 0) - COALESCE(played.played_count, 0)) as unplayed_episodes
@@ -421,6 +425,23 @@ export function togglePodcastFavorite(db, userId, podcastId) {
   db.prepare('UPDATE subscriptions SET is_favorite = ?, updated_at = ? WHERE user_id = ? AND podcast_url = ?').run(nextFavorite, now, userId, podcast.url);
 
   return { podcastId, is_favorite: nextFavorite };
+}
+
+// Archive is a local-only concept: it does not write to subscription_log or
+// change is_active, so the gPodder/Nextcloud sync delta is unaffected. Archiving
+// a podcast here never tells AntennaPod to remove the subscription.
+export function togglePodcastArchived(db, userId, podcastId) {
+  const podcast = db.prepare('SELECT url FROM podcasts WHERE id = ?').get(podcastId);
+  if (!podcast) return null;
+
+  const sub = db.prepare('SELECT is_archived FROM subscriptions WHERE user_id = ? AND podcast_url = ?').get(userId, podcast.url);
+  if (!sub) return null;
+
+  const nextArchived = sub.is_archived === 1 ? 0 : 1;
+  const now = Math.floor(Date.now() / 1000);
+  db.prepare('UPDATE subscriptions SET is_archived = ?, updated_at = ? WHERE user_id = ? AND podcast_url = ?').run(nextArchived, now, userId, podcast.url);
+
+  return { podcastId, is_archived: nextArchived };
 }
 
 export function getUserSubscriptionUrls(db, userId) {
@@ -577,9 +598,10 @@ export function getPodcastById(db, podcastId, userId, options = {}) {
   const podcast = db.prepare('SELECT * FROM podcasts WHERE id = ?').get(podcastId);
   if (!podcast) return null;
 
-  const sub = db.prepare('SELECT is_active, is_favorite FROM subscriptions WHERE user_id = ? AND podcast_url = ?').get(userId, podcast.url);
+  const sub = db.prepare('SELECT is_active, is_favorite, is_archived FROM subscriptions WHERE user_id = ? AND podcast_url = ?').get(userId, podcast.url);
   podcast.is_subscribed = sub ? Boolean(sub.is_active) : false;
   podcast.is_favorite = sub ? Boolean(sub.is_favorite) : false;
+  podcast.is_archived = sub ? Boolean(sub.is_archived) : false;
 
   const totalRow = db.prepare('SELECT COUNT(*) as count FROM episodes WHERE podcast_id = ?').get(podcastId);
   podcast.total_episodes = totalRow.count;

@@ -21,6 +21,7 @@ import {
   markEpisodesPlayedBatch,
   markAllEpisodesPlayed,
   togglePodcastFavorite,
+  togglePodcastArchived,
   toggleEpisodeFavorite,
   getConfig,
   setConfig,
@@ -262,12 +263,15 @@ export async function handleWebRoutes(db, req, res, pathname, query, body) {
   }
 
   // Refresh feeds: POST /api/library/refresh
+  // Without podcastId, refreshes all non-archived subscriptions. A targeted
+  // refresh (with podcastId) is always allowed, even for archived podcasts, so
+  // the user can manually pull updates for a paused show.
   if (pathname === '/api/library/refresh' && method === 'POST') {
     const { podcastId } = body || {};
     const subs = getUserSubscriptions(db, authUser.id);
-    const toRefresh = podcastId 
-      ? subs.filter(s => s.id === parseInt(podcastId, 10)) 
-      : subs;
+    const toRefresh = podcastId
+      ? subs.filter(s => s.id === parseInt(podcastId, 10))
+      : subs.filter(s => !s.is_archived);
 
     let updatedCount = 0;
     for (const sub of toRefresh) {
@@ -313,6 +317,20 @@ export async function handleWebRoutes(db, req, res, pathname, query, body) {
   if (podcastFavMatch && method === 'POST') {
     const podcastId = parseInt(podcastFavMatch[1], 10);
     const result = togglePodcastFavorite(db, authUser.id, podcastId);
+    if (!result) {
+      sendError(404, 'Podcast not found or not subscribed');
+      return true;
+    }
+    sendJson(200, { success: true, ...result });
+    return true;
+  }
+
+  // Archive toggle: POST /api/podcasts/:id/archive
+  // Local-only flag. Does not sync removal to AntennaPod (see togglePodcastArchived).
+  const podcastArchiveMatch = pathname.match(/^\/api\/podcasts\/(\d+)\/archive$/);
+  if (podcastArchiveMatch && method === 'POST') {
+    const podcastId = parseInt(podcastArchiveMatch[1], 10);
+    const result = togglePodcastArchived(db, authUser.id, podcastId);
     if (!result) {
       sendError(404, 'Podcast not found or not subscribed');
       return true;

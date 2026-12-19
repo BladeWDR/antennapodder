@@ -39,7 +39,8 @@ It is not associated in any way with the AntennaPod or gPodder projects.
   - Instant text search across all subscribed podcasts (filters by title, author, and description).
   - Sort subscriptions by **Most Recently Updated**, **Alphabetical (A-Z)**, or **Number of Episodes**.
   - Visible episode counts and last update dates directly on podcast cards.
-  - Filter podcasts to view All, Unplayed, or Favorites.
+  - Filter podcasts to view All, Unplayed, Favorites, or **Archived**.
+  - Archive a podcast to pause its feed and hide it from the default library (local-only; does not affect AntennaPod sync). Archived podcasts are skipped by automatic background updates and "Refresh all", but can still be manually refreshed.
   - OPML import and export for fast backup, restore, and migration to and from any podcast client (AntennaPod, Pocket Casts, Apple Podcasts, gPodder, etc.).
   - Easily subscribe by RSS / Atom feed URL.
   - Integrated podcast directory search (search podcasts by name and subscribe with one click).

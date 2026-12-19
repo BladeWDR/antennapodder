@@ -83,6 +83,7 @@
             <button class="filter-btn active" id="filter-pod-all" data-pod-filter="all" style="padding: 0.35rem 0.75rem; font-size: 0.85rem;">All</button>
             <button class="filter-btn" id="filter-pod-unplayed" data-pod-filter="unplayed" style="padding: 0.35rem 0.75rem; font-size: 0.85rem;">Unplayed</button>
             <button class="filter-btn" id="filter-pod-favs" data-pod-filter="favs" style="padding: 0.35rem 0.75rem; font-size: 0.85rem;">Favorites</button>
+            <button class="filter-btn" id="filter-pod-archived" data-pod-filter="archived" style="padding: 0.35rem 0.75rem; font-size: 0.85rem;">Archived</button>
           </div>
           <button class="btn btn-secondary" id="btn-refresh-all" title="Refresh all feeds">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
@@ -152,6 +153,10 @@
             <button class="btn btn-secondary" id="btn-podcast-refresh">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
               <span>Refresh Feed</span>
+            </button>
+            <button class="btn btn-secondary" id="btn-podcast-archive" title="Archive this podcast">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="icon-podcast-archive"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg>
+              <span id="text-podcast-archive">Archive</span>
             </button>
             <button class="btn btn-danger" id="btn-podcast-unsubscribe">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>

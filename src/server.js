@@ -189,7 +189,7 @@ const server = http.createServer(async (req, res) => {
 // Periodic background feed synchronization (every 60 minutes)
 async function refreshAllSubscribedFeeds() {
   try {
-    const urls = db.prepare('SELECT DISTINCT podcast_url FROM subscriptions WHERE is_active = 1').all();
+    const urls = db.prepare('SELECT DISTINCT podcast_url FROM subscriptions WHERE is_active = 1 AND is_archived = 0').all();
     for (const { podcast_url } of urls) {
       try {
         const parsed = await fetchAndParseFeed(podcast_url);

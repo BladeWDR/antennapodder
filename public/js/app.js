@@ -57,6 +57,7 @@
     filterPodAll: document.getElementById('filter-pod-all'),
     filterPodUnplayed: document.getElementById('filter-pod-unplayed'),
     filterPodFavs: document.getElementById('filter-pod-favs'),
+    filterPodArchived: document.getElementById('filter-pod-archived'),
     continueSection: document.getElementById('continue-listening-section'),
     continueGrid: document.getElementById('continue-listening-grid'),
     continueNav: document.getElementById('continue-carousel-nav'),
@@ -81,6 +82,9 @@
     textPodcastFav: document.getElementById('text-podcast-fav'),
     btnPodcastMarkAllPlayed: document.getElementById('btn-podcast-mark-all-played'),
     btnPodcastRefresh: document.getElementById('btn-podcast-refresh'),
+    btnPodcastArchive: document.getElementById('btn-podcast-archive'),
+    iconPodcastArchive: document.getElementById('icon-podcast-archive'),
+    textPodcastArchive: document.getElementById('text-podcast-archive'),
     btnPodcastUnsubscribe: document.getElementById('btn-podcast-unsubscribe'),
     episodesList: document.getElementById('episodes-list'),
     episodeSearchInput: document.getElementById('episode-search-input'),
@@ -681,11 +685,17 @@
       }
     }
 
-    // Filter favorites or unplayed
-    if (state.podcastFilter === 'favs') {
-      list = list.filter(p => p.is_favorite);
+    // Filter favorites, unplayed, or archived
+    // Archived podcasts are hidden from the default view and appear only under
+    // the Archived filter, mirroring AntennaPod's separate archive section.
+    if (state.podcastFilter === 'archived') {
+      list = list.filter(p => p.is_archived);
+    } else if (state.podcastFilter === 'favs') {
+      list = list.filter(p => p.is_favorite && !p.is_archived);
     } else if (state.podcastFilter === 'unplayed') {
-      list = list.filter(p => (Number(p.unplayed_episodes) || 0) > 0);
+      list = list.filter(p => (Number(p.unplayed_episodes) || 0) > 0 && !p.is_archived);
+    } else {
+      list = list.filter(p => !p.is_archived);
     }
 
     // Sort list
@@ -737,6 +747,17 @@
         if (el.libraryEmptyDesc) el.libraryEmptyDesc.textContent = 'Click the star icon on any podcast card to mark it as a favorite.';
         if (el.btnEmptyAdd) el.btnEmptyAdd.style.display = 'none';
         if (el.btnEmptyClearSearch) el.btnEmptyClearSearch.style.display = 'none';
+      } else if (state.podcastFilter === 'archived') {
+        if (el.libraryEmptyTitle) el.libraryEmptyTitle.textContent = 'No archived podcasts';
+        if (el.libraryEmptyDesc) el.libraryEmptyDesc.textContent = 'Archive a podcast from its detail page to pause it and hide it from your main library.';
+        if (el.btnEmptyAdd) el.btnEmptyAdd.style.display = 'none';
+        if (el.btnEmptyClearSearch) el.btnEmptyClearSearch.style.display = 'none';
+      } else {
+        // All remaining subscriptions are archived and none match the current filter.
+        if (el.libraryEmptyTitle) el.libraryEmptyTitle.textContent = 'No podcasts to show';
+        if (el.libraryEmptyDesc) el.libraryEmptyDesc.textContent = 'Your podcasts are all archived. Switch to the Archived filter to view them.';
+        if (el.btnEmptyAdd) el.btnEmptyAdd.style.display = 'none';
+        if (el.btnEmptyClearSearch) el.btnEmptyClearSearch.style.display = 'none';
       }
       return;
     }
@@ -759,7 +780,7 @@
           </svg>
         </button>
         <img class="podcast-card-img" src="${escapeHtml(pod.image_url || '/favicon.ico')}" alt="${escapeHtml(pod.title || '')}" loading="lazy" decoding="async" onerror="this.src='data:image/svg+xml,<svg xmlns=\\'http://www.w3.org/2000/svg\\' viewBox=\\'0 0 100 100\\'><rect fill=\\'%23313244\\' width=\\'100\\' height=\\'100\\'/><text fill=\\'%23bac2de\\' x=\\'50\\' y=\\'55\\' font-size=\\'12\\' text-anchor=\\'middle\\'>Podcast</text></svg>'">
-        ${pod.unplayed_episodes > 0 ? `<div class="podcast-card-badge">${pod.unplayed_episodes} new</div>` : ''}
+        ${pod.is_archived ? `<div class="podcast-card-badge" style="background: var(--theme-muted); color: var(--ctp-base);">Archived</div>` : (pod.unplayed_episodes > 0 ? `<div class="podcast-card-badge">${pod.unplayed_episodes} new</div>` : '')}
         <div class="podcast-card-info">
           <div class="podcast-card-title">${escapeHtml(pod.title)}</div>
           <div class="podcast-card-author">${escapeHtml(pod.author || '')}</div>
@@ -812,6 +833,37 @@
     }
   }
 
+  async function togglePodcastArchiveApi(podcastId) {
+    try {
+      const res = await fetch(`/api/podcasts/${podcastId}/archive`, { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        const pod = state.subscriptions.find(p => p.id === podcastId);
+        if (pod) pod.is_archived = data.is_archived ? 1 : 0;
+        if (state.currentPodcast && state.currentPodcast.id === podcastId) {
+          state.currentPodcast.is_archived = Boolean(data.is_archived);
+          updatePodcastDetailArchiveButton();
+        }
+        renderLibrary();
+        showToast(data.is_archived ? 'Podcast archived. It will no longer refresh automatically.' : 'Podcast restored to your library.');
+      }
+    } catch (e) {
+      showToast('Failed to update archive status: ' + e.message, true);
+    }
+  }
+
+  function updatePodcastDetailArchiveButton() {
+    if (!el.btnPodcastArchive) return;
+    const isArchived = Boolean(state.currentPodcast?.is_archived);
+    if (isArchived) {
+      el.btnPodcastArchive.title = 'Restore this podcast to your library';
+      if (el.textPodcastArchive) el.textPodcastArchive.textContent = 'Unarchive';
+    } else {
+      el.btnPodcastArchive.title = 'Archive this podcast';
+      if (el.textPodcastArchive) el.textPodcastArchive.textContent = 'Archive';
+    }
+  }
+
   // Podcast Detail Loader
   async function openPodcastDetail(podcastId, updateHash = true) {
     if (updateHash) {
@@ -856,6 +908,7 @@
       state.searchQuery = '';
       updateFilterButtons();
       updatePodcastDetailFavoriteButton();
+      updatePodcastDetailArchiveButton();
 
       renderEpisodesList();
       switchView('podcast', false);
@@ -2731,7 +2784,8 @@
   const podFilterButtons = [
     { btn: el.filterPodAll, filter: 'all' },
     { btn: el.filterPodUnplayed, filter: 'unplayed' },
-    { btn: el.filterPodFavs, filter: 'favs' }
+    { btn: el.filterPodFavs, filter: 'favs' },
+    { btn: el.filterPodArchived, filter: 'archived' }
   ];
 
   podFilterButtons.forEach(({ btn, filter }) => {
@@ -2755,6 +2809,14 @@
     el.btnPodcastFavorite.addEventListener('click', async () => {
       if (!state.currentPodcast) return;
       await togglePodcastFavoriteApi(state.currentPodcast.id);
+    });
+  }
+
+  // Podcast Detail Archive Button
+  if (el.btnPodcastArchive) {
+    el.btnPodcastArchive.addEventListener('click', async () => {
+      if (!state.currentPodcast) return;
+      await togglePodcastArchiveApi(state.currentPodcast.id);
     });
   }
 
