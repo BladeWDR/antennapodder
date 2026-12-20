@@ -1,4 +1,4 @@
-FROM node:22-alpine@sha256:ffa7e4953a77541cb9a9fc153ef4a55087b4d2c6af82fe8395b95beff5465f91
+FROM node:22-alpine@sha256:b68355f52e69a1401b0dfa53f8655f4fe906cf92729e6a5a4b25966de109c975
 
 # Install su-exec to safely drop root privileges after fixing mounted volume permissions
 RUN apk add --no-cache su-exec
